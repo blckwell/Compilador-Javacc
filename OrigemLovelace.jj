@@ -1,0 +1,210 @@
+PARSER_BEGIN(Lovelace)
+import java.io.*;
+import ast.*;
+public class Lovelace {
+
+//pegando um valor de token
+//Token t = null;
+//t = <ID> -> atribuindo um token
+//t.image = "x"
+
+  public static void main(String args[]) throws ParseException,IOException {
+    
+    // Verifica se um arquivo foi passado como argumento
+    if (args.length == 0) {
+        System.out.println("Uso: java Lovelace <arquivo>");
+        return;
+    }
+    
+    // Inicializa o parser
+    Lovelace analisador = new Lovelace(new FileInputStream(args[0]));
+    
+    // Chama a regra inicial da gramática
+    Prog arvore = analisador.Lovelace(); 
+    System.out.println("Análise sintática concluída com sucesso.");
+  }
+
+}
+
+PARSER_END(Lovelace)
+
+// Ignora espaços em branco e quabras de linhas
+SKIP :
+{
+  " "
+| "\t"
+| "\n"
+| "\r"
+
+// Regra para comentários de linha (ignora tudo e percorrendo até o final da linha)
+| <"//" (~["\n", "\r"])* ("\n" | "\r" | "\r\n")>
+}
+
+
+// Palavras reservadas (Tokens mais especificas)
+TOKEN: 
+{
+
+  <MAIN: "main">
+| <LET: "let">
+| <BEGIN: "begin">
+| <END: "end">
+| <T_FLOAT: "Float"> 
+| <T_BOOL: "Bool">   
+| <T_VOID: "Void">   
+| <IF: "if">
+| <WHILE: "while">
+| <RETURN: "return">
+| <PRINT: "print">
+| <READ: "read">
+| <DEF: "def">
+| <TRUE: "true">
+| <FALSE: "false">
+| <THEN: "then">
+| <DO: "do">
+}
+
+// Operadores de múltiplos caracteres
+TOKEN:
+{
+
+  <OP_ATR: ":="> 
+| <OP_AND: "&&">
+| <OP_OR: "||">
+| <OP_IGUAL: "==">
+| <OP_DIF: "!=">  
+
+// Operadores e Símbolos de um único caractere
+
+| <APAR: "(">
+| <FPAR: ")">
+| <PVIRGULA: ";">
+| <DOISPONTOS: ":">
+| <VIRGULA: ",">
+| <OP_SOMA: "+">
+| <OP_SUB: "-">
+| <OP_MULT: "*">
+| <OP_DIV: "/">
+| <OP_MAIOR: ">">
+| <OP_MENOR: "<">
+}
+
+// Literais Numéricos e Identificadores (Tokens mais genéricos)
+TOKEN: 
+{
+  // TOKEN_numliteral
+  <NUMLITERAL:(["0"-"9"])+ ("." (["0"-"9"])+)? (["E", "e"](["+", "-"])? (["0"-"9"])+ )?>
+
+  // TOKEN_id
+|  <ID: ["a"-"z", "A"-"Z", "_"](["a"-"z", "A"-"Z", "0"-"9", "_"])*>
+}
+
+Prog Lovelace() :
+{Main main=null; ArrayList<Fun> fun = null;}
+{
+  main = Main() fun = (Func();)?
+  {return new Prog(main, fun);} 
+  <EOF>
+}
+
+
+Main Main() :
+{ArrayList<VarDecl> var = null; ArrayList<Comando> coms = null;}
+{
+  <MAIN> <APAR> <FPAR> <BEGIN> var = Vardecl() coms = Seqcomandos(); <END> <PVIRGULA>
+  {return new Main(var, coms);}
+}
+
+String Vardecl() :
+{ArrayList<VarDecl> var = new ArrayList<VarDecl>(); VarDecl v = null;}
+{
+  (v = VarDecl() {vars.add(v);}<LET> Tipo() <ID> <PVIRGULA>)*
+
+  {return vars;}
+}
+
+Tipo Tipo() :
+{Float }
+{
+    <T_FLOAT> 
+  | <T_BOOL> 
+  | <T_VOID> 
+}
+
+ArrayList<Comando> Seqcomandos() :
+{ArrayList<Comando> coms = new ArrayList<Comando>(); Comando c = null;}
+{
+  (c=Comando() {coms.add(c);})*
+
+   {return coms;}
+}
+
+void Comando() : 
+{}
+{
+  ( <ID>
+    (
+      <APAR> ( Listaexp() )? <FPAR> <PVIRGULA>
+    | <DOISPONTOS> 
+      (
+        <READ> <APAR> <FPAR> 
+      | Exp()                
+      )
+      <PVIRGULA>
+    )
+  )
+| <IF> Exp() <BEGIN> Seqcomandos() <END> <PVIRGULA>
+| <BEGIN> Seqcomandos() <END> <PVIRGULA>
+| <WHILE> Exp() <BEGIN> Seqcomandos() <END> <PVIRGULA>
+| <RETURN> Exp() <PVIRGULA>
+| <PRINT> Exp() <PVIRGULA> 
+}
+
+void Exp() :
+{}
+{
+    <APAR> Exp() Op() Exp() <FPAR>
+  | Fator()
+}
+
+void Fator() :
+{}
+{
+    <ID> ( <APAR> ( Listaexp() )? <FPAR> )? 
+  | <NUMLITERAL> 
+  | <TRUE>
+  | <FALSE>
+} 
+
+void Op() : 
+{}
+{
+    <OP_SOMA>
+  | <OP_SUB>
+  | <OP_MULT>
+  | <OP_DIV>
+  | <OP_AND>
+  | <OP_OR>
+  | <OP_MENOR>
+  | <OP_MAIOR>
+  | <OP_IGUAL>  
+  | <OP_DIF>
+}
+
+void Listaexp() :
+{}
+{
+  Exp() (<VIRGULA> Exp())*
+}
+
+void Func() :
+{}
+{
+  <DEF> Tipo() <ID> <APAR> ( Listaarg() )? <FPAR> <BEGIN> Vardecl() Seqcomandos() <END>
+}
+
+void Listaarg() :
+{}
+{
+  Tipo() <ID> (<VIRGULA> Tipo() <ID>)*
+}

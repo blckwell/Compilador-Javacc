@@ -1,0 +1,7 @@
+main () begin
+    let Float n;
+    n : 10.0;
+    if (n > 5.0) begin
+        print n;
+    end;
+end;
